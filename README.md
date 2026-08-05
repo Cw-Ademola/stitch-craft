@@ -1,3 +1,58 @@
+#  Stitch Craft
+
+A modern fashion design and bespoke tailoring platform built with Next.js 16,TypeScript, and Tailwind CSS. Stitch Craft showcases premium tailoring services, elegant collections, and a seamless user experience through a clean, responsive interface.
+
+## Overview
+
+Stitch Craft is a frontend web application designed for fashion designers and bespoke tailoring businesses. It allows visitors to explore collections, view detailed designs, book appointments, submit custom orders, and learn more about tailoring services.
+
+## Features
+
+-  Modern landing page
+
+-  Light & Dark mode
+
+   Fully responsive design
+
+-  Dynamic fashion collections
+
+-  Collection detail pages
+
+-  Gallery showcase
+
+-  Customer reviews
+
+-  Measurement guide
+
+-  Appointment booking form
+
+-  Multi-step custom order form
+
+-  Frequently Asked Questions (FAQ)
+
+-  Contact page
+
+-  About page
+
+-  Clean and reusable component architecture
+
+---
+
+## Built With
+
+- Next.js 16 (App Router)
+
+- React
+
+- TypeScript
+
+- Tailwind CSS v4
+
+- next-themes
+
+- Git & GitHub
+
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started
