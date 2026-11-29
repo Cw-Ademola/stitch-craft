@@ -4,9 +4,11 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
-    "create-super-admin": "tsx src/scripts/createSuperAdmin.ts"
-  },
+  "dev": "tsx watch src/server.ts",
+  "build": "tsc",
+  "start": "node dist/server.js",
+  "create-super-admin": "tsx src/scripts/createSuperAdmin.ts"
+},
   "keywords": [],
   "author": "",
   "license": "ISC",

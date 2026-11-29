@@ -1,13 +1,18 @@
-
 import mongoose from "mongoose";
 
 const connectDB = async (): Promise<void> => {
   try {
-    const connection = await mongoose.connect(
-      process.env.MONGODB_URI as string
-    );
+    const mongoURI = process.env.MONGODB_URI;
 
-    console.log(`MongoDB connected: ${connection.connection.host}`);
+    if (!mongoURI) {
+      throw new Error("MONGODB_URI is missing from environment variables.");
+    }
+
+    const connection = await mongoose.connect(mongoURI);
+
+    console.log(
+      `MongoDB connected successfully: ${connection.connection.host}`
+    );
   } catch (error) {
     console.error("MongoDB connection failed:", error);
     process.exit(1);
