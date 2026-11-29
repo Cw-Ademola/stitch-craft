@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Backend build output
+/backend/dist/
+
+# Local environment files
+.env
+.env.*
+!.env.example

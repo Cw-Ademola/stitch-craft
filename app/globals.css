@@ -1,19 +1,26 @@
+
 @import "tailwindcss";
 
 :root {
   /* Background */
-  --background: #f8faf8;
-  --foreground: #1f2937;
+  --background: #f8f5ec;
+  --foreground: #26332f;
 
   /* Brand */
-  --primary: #0f766e;
-  --primary-dark: #115e59;
+  --primary: #075b46;
+  --primary-dark: #064735;
   --secondary: #10b981;
 
   /* UI */
-  --card: #ffffff;
-  --border: #e5e7eb;
-  --muted: #6b7280;
+  --card: #fffefa;
+  --border: #c5d5ce;
+  --muted: #65716b;
+
+  /* Form fields */
+  --input-background: #f5f2e9;
+  --input-text: #26332f;
+  --input-placeholder: #7b8580;
+  --input-border: #b8c9c0;
 
   /* Fonts */
   --font-sans: var(--font-geist-sans);
@@ -29,9 +36,17 @@
   --secondary: #6ee7b7;
 
   --card: #1e293b;
-  --border: #334155;
+  --border: #475569;
   --muted: #cbd5e1;
+
+  /* Dark mode form fields */
+  --input-background: #1e293b;
+  --input-text: #f8fafc;
+  --input-placeholder: #aab6c5;
+  --input-border: #475569;
 }
+
+/* Global page styling */
 
 html,
 body {
@@ -41,4 +56,66 @@ body {
   transition:
     background-color 0.3s ease,
     color 0.3s ease;
+}
+
+/* ========================================
+   GLOBAL INPUT, TEXTAREA AND SELECT STYLING
+======================================== */
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+textarea,
+select {
+  background-color: var(--input-background);
+  color: var(--input-text);
+  border-color: var(--input-border);
+  caret-color: var(--primary);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+/* Placeholder text */
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--input-placeholder);
+  opacity: 1;
+}
+
+/* Focused fields */
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 15%, transparent);
+}
+
+/* Textarea */
+
+textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+
+/* Disabled fields */
+
+input:disabled,
+textarea:disabled,
+select:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* Browser autofill styling */
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--input-text);
+  -webkit-box-shadow: 0 0 0 1000px var(--input-background) inset;
+  transition: background-color 5000s ease-in-out 0s;
 }

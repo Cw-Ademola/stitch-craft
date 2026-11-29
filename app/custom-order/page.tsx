@@ -1,73 +1,246 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
+import ImageUpload from "../components/ImageUpload";
+
+interface UploadedImage {
+  url: string;
+  publicId: string;
+}
 
 export default function CustomOrderPage() {
   const [step, setStep] = useState(1);
 
+  const [referenceImages, setReferenceImages] = useState<UploadedImage[]>([]);
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [successMessage, setSuccessMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState("");
+
   const [formData, setFormData] = useState({
-  // Personal Information
-  fullName: "",
-  email: "",
-  phone: "",
-  gender: "",
+    // Personal Information
+    fullName: "",
+    email: "",
+    phone: "",
+    gender: "",
 
-  // Garment Details
-  garmentType: "",
-  occasion: "",
-  fit: "",
-  fabric: "",
-  color: "",
-  budget: "",
-  deliveryDate: "",
+    // Garment Details
+    garmentType: "",
+    occasion: "",
+    fit: "",
+    fabric: "",
+    color: "",
+    budget: "",
+    deliveryDate: "",
 
-  // Measurements
-  chest: "",
-  waist: "",
-  hips: "",
-  shoulder: "",
-  sleeve: "",
-  trouserLength: "",
-  height: "",
-  weight: "",
+    // Measurements
+    chest: "",
+    waist: "",
+    hips: "",
+    shoulder: "",
+    sleeve: "",
+    trouserLength: "",
+    height: "",
+    weight: "",
 
-  // Design Preferences
-  collar: "",
-  sleeveStyle: "",
-  pocketStyle: "",
-  embroidery: "",
-  notes: "",
-});
+    // Design Preferences
+    collar: "",
+    sleeveStyle: "",
+    pocketStyle: "",
+    embroidery: "",
+    notes: "",
+  });
 
   const nextStep = () => {
+    setErrorMessage("");
+
+    if (step === 1) {
+      if (
+        !formData.fullName.trim() ||
+        !formData.email.trim() ||
+        !formData.phone.trim()
+      ) {
+        setErrorMessage(
+          "Please provide your full name, email address and phone number."
+        );
+        return;
+      }
+
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+        setErrorMessage("Please enter a valid email address.");
+        return;
+      }
+    }
+
+    if (step === 2 && !formData.garmentType) {
+      setErrorMessage("Please select a garment type.");
+      return;
+    }
+
     if (step < 6) {
-      setStep(step + 1);
+      setStep((previous) => previous + 1);
     }
   };
 
   const prevStep = () => {
+    setErrorMessage("");
+
     if (step > 1) {
-      setStep(step - 1);
+      setStep((previous) => previous - 1);
     }
   };
 
   const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
+    e: ChangeEvent<HTMLInputElement | HTMLSelectElement>
   ) => {
-    setFormData({
-      ...formData,
+    setFormData((previous) => ({
+      ...previous,
       [e.target.name]: e.target.value,
-    });
+    }));
+
+    setErrorMessage("");
   };
+
+  const handleNotesChange = (
+    e: ChangeEvent<HTMLTextAreaElement>
+  ) => {
+    setFormData((previous) => ({
+      ...previous,
+      notes: e.target.value,
+    }));
+  };
+
+
+// SUBMIT CUSTOM ORDER TO BACKEND
+const handleSubmit = async () => {
+  setErrorMessage("");
+  setSuccessMessage("");
+
+  if (
+    !formData.fullName.trim() ||
+    !formData.email.trim() ||
+    !formData.phone.trim() ||
+    !formData.garmentType
+  ) {
+    setErrorMessage(
+      "Please go back and complete your required personal and garment information."
+    );
+    return;
+  }
+
+  const token = localStorage.getItem("customerToken");
+
+  if (!token) {
+    setErrorMessage(
+      "Please log in to your customer account before submitting a custom order."
+    );
+    return;
+  }
+
+  const apiBaseUrl = (
+    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
+  ).replace(/\/+$/, "");
+
+  const orderData = {
+    fullName: formData.fullName.trim(),
+    email: formData.email.trim(),
+    phone: formData.phone.trim(),
+    gender: formData.gender,
+
+    garmentType: formData.garmentType,
+    occasion: formData.occasion,
+    fit: formData.fit,
+    fabric: formData.fabric,
+    color: formData.color,
+    budget: formData.budget,
+    deliveryDate: formData.deliveryDate || undefined,
+
+    measurements: {
+      chest: formData.chest,
+      waist: formData.waist,
+      hips: formData.hips,
+      shoulder: formData.shoulder,
+      sleeve: formData.sleeve,
+      trouserLength: formData.trouserLength,
+      height: formData.height,
+      weight: formData.weight,
+    },
+
+    designPreferences: {
+      collar: formData.collar,
+      sleeveStyle: formData.sleeveStyle,
+      pocketStyle: formData.pocketStyle,
+      embroidery: formData.embroidery,
+    },
+
+    notes: formData.notes,
+
+    referenceImages: referenceImages.map((image) => image.url),
+  };
+
+  try {
+    setIsSubmitting(true);
+
+    const response = await fetch(
+      `${apiBaseUrl}/api/custom-orders/my`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(orderData),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      if (response.status === 401 || response.status === 403) {
+        throw new Error(
+          "Your login session may have expired. Please log in again."
+        );
+      }
+
+      throw new Error(
+        result.message || "Unable to submit your custom order."
+      );
+    }
+
+    setSuccessMessage(
+      result.message ||
+        "Your custom order has been submitted successfully!"
+    );
+  } catch (error) {
+    console.error("Custom order submission error:", error);
+
+    setErrorMessage(
+      error instanceof Error
+        ? error.message
+        : "Something went wrong. Please try again."
+    );
+  } finally {
+    setIsSubmitting(false);
+  }
+};
+
+
+  const steps = [
+    "Personal",
+    "Garment",
+    "Measurements",
+    "Design",
+    "Uploads",
+    "Review",
+  ];
 
   return (
     <main className="min-h-screen bg-[var(--background)]">
 
-      {/* Hero */}
+      {/* HERO */}
 
       <section className="bg-emerald-700 py-20 text-white">
         <div className="mx-auto max-w-6xl px-6 text-center">
-
           <h1 className="text-5xl font-black">
             Custom Order
           </h1>
@@ -77,22 +250,46 @@ export default function CustomOrderPage() {
             Complete the steps below and our tailors will
             create a garment made exclusively for you.
           </p>
-
         </div>
       </section>
 
-      {/* Form */}
+      {/* FORM */}
 
       <section className="py-20">
+        <div className="mx-auto max-w-5xl rounded-3xl bg-white p-6 shadow-xl md:p-10">
 
-        <div className="mx-auto max-w-5xl rounded-3xl bg-white p-10 shadow-xl">
+          {/* SUCCESS MESSAGE */}
 
-          {/* Progress */}
+          {successMessage && (
+            <div className="mb-8 rounded-xl border border-green-200 bg-green-50 p-6 text-green-800">
+              <h2 className="mb-2 text-xl font-bold">
+                Order submitted successfully!
+              </h2>
+
+              <p>{successMessage}</p>
+
+              <p className="mt-2 text-sm">
+                Thank you for choosing Stitch Craft. Our team will review
+                your order and contact you.
+              </p>
+            </div>
+          )}
+
+          {/* ERROR MESSAGE */}
+
+          {errorMessage && (
+            <div
+              role="alert"
+              className="mb-8 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+            >
+              {errorMessage}
+            </div>
+          )}
+
+          {/* PROGRESS */}
 
           <div className="mb-12">
-
             <div className="mb-3 flex items-center justify-between">
-
               <span className="text-sm font-semibold text-emerald-600">
                 Step {step} of 6
               </span>
@@ -100,35 +297,22 @@ export default function CustomOrderPage() {
               <span className="text-sm text-gray-500">
                 {Math.round((step / 6) * 100)}%
               </span>
-
             </div>
 
             <div className="h-3 overflow-hidden rounded-full bg-gray-200">
-
               <div
                 className="h-full rounded-full bg-emerald-600 transition-all duration-500"
                 style={{
                   width: `${(step / 6) * 100}%`,
                 }}
               />
-
             </div>
-
           </div>
 
-          {/* Step Titles */}
+          {/* STEP TITLES */}
 
           <div className="mb-10 flex flex-wrap justify-center gap-3">
-
-            {[
-              "Personal",
-              "Garment",
-              "Measurements",
-              "Design",
-              "Uploads",
-              "Review",
-            ].map((title, index) => (
-
+            {steps.map((title, index) => (
               <div
                 key={title}
                 className={`rounded-full px-5 py-2 text-sm font-semibold ${
@@ -139,26 +323,20 @@ export default function CustomOrderPage() {
               >
                 {title}
               </div>
-
             ))}
-
           </div>
 
-          {/* STEP 1 */}
+          {/* STEP 1: PERSONAL INFORMATION */}
 
           {step === 1 && (
-
             <div>
-
-              <h2 className="mb-8 text-3xl font-bold">
+              <h2 className="mb-8 text-3xl font-bold text-gray-900">
                 Personal Information
               </h2>
 
               <div className="grid gap-6 md:grid-cols-2">
-
                 <div>
-
-                  <label className="mb-2 block font-medium">
+                  <label className="mb-2 block font-medium text-gray-800">
                     Full Name
                   </label>
 
@@ -168,14 +346,13 @@ export default function CustomOrderPage() {
                     value={formData.fullName}
                     onChange={handleChange}
                     placeholder="John Doe"
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-emerald-600"
+                    required
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-emerald-600"
                   />
-
                 </div>
 
                 <div>
-
-                  <label className="mb-2 block font-medium">
+                  <label className="mb-2 block font-medium text-gray-800">
                     Email Address
                   </label>
 
@@ -185,14 +362,13 @@ export default function CustomOrderPage() {
                     value={formData.email}
                     onChange={handleChange}
                     placeholder="john@example.com"
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-emerald-600"
+                    required
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-emerald-600"
                   />
-
                 </div>
 
                 <div>
-
-                  <label className="mb-2 block font-medium">
+                  <label className="mb-2 block font-medium text-gray-800">
                     Phone Number
                   </label>
 
@@ -202,14 +378,13 @@ export default function CustomOrderPage() {
                     value={formData.phone}
                     onChange={handleChange}
                     placeholder="+234..."
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-emerald-600"
+                    required
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-emerald-600"
                   />
-
                 </div>
 
                 <div>
-
-                  <label className="mb-2 block font-medium">
+                  <label className="mb-2 block font-medium text-gray-800">
                     Gender
                   </label>
 
@@ -217,293 +392,477 @@ export default function CustomOrderPage() {
                     name="gender"
                     value={formData.gender}
                     onChange={handleChange}
-                    className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none focus:border-emerald-600"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900 outline-none focus:border-emerald-600"
                   >
                     <option value="">Select Gender</option>
-                    <option>Male</option>
-                    <option>Female</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
                   </select>
-
                 </div>
-
               </div>
-
             </div>
-
           )}
 
-            {/* STEP 2 */}
-            {step === 2 && (
-  <div>
-    <h2 className="mb-8 text-3xl font-bold">
-      Garment Details
-    </h2>
+          {/* STEP 2: GARMENT DETAILS */}
 
-    <div className="grid gap-6 md:grid-cols-2">
+          {step === 2 && (
+            <div>
+              <h2 className="mb-8 text-3xl font-bold text-gray-900">
+                Garment Details
+              </h2>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Garment Type
-        </label>
+              <div className="grid gap-6 md:grid-cols-2">
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Garment Type
+                  </label>
 
-        <select
-          name="garmentType"
-          value={formData.garmentType}
-          onChange={handleChange}
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        >
-          <option value="">Select</option>
-          <option>Bespoke Suit</option>
-          <option>Luxury Kaftan</option>
-          <option>Agbada</option>
-          <option>Corporate Wear</option>
-          <option>Wedding Outfit</option>
-          <option>Evening Dress</option>
-        </select>
-      </div>
+                  <select
+                    name="garmentType"
+                    value={formData.garmentType}
+                    onChange={handleChange}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  >
+                    <option value="">Select</option>
+                    <option value="Bespoke Suit">Bespoke Suit</option>
+                    <option value="Kaftan attire">Luxury Kaftan</option>
+                    <option value="Agbada">Agbada</option>
+                    <option value="Corporate Wear">Corporate Wear</option>
+                    <option value="Wedding attire">Wedding Outfit</option>
+                    <option value="Evening Dress">Evening Dress</option>
+                    <option value="Custom design">Other Custom Design</option>
+                  </select>
+                </div>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Occasion
-        </label>
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Occasion
+                  </label>
 
-        <input
-          type="text"
-          name="occasion"
-          value={formData.occasion}
-          onChange={handleChange}
-          placeholder="Wedding"
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        />
-      </div>
+                  <input
+                    type="text"
+                    name="occasion"
+                    value={formData.occasion}
+                    onChange={handleChange}
+                    placeholder="Wedding"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  />
+                </div>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Preferred Fit
-        </label>
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Preferred Fit
+                  </label>
 
-        <select
-          name="fit"
-          value={formData.fit}
-          onChange={handleChange}
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        >
-          <option value="">Select</option>
-          <option>Slim Fit</option>
-          <option>Regular Fit</option>
-          <option>Relaxed Fit</option>
-        </select>
-      </div>
+                  <select
+                    name="fit"
+                    value={formData.fit}
+                    onChange={handleChange}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  >
+                    <option value="">Select</option>
+                    <option value="Slim Fit">Slim Fit</option>
+                    <option value="Regular Fit">Regular Fit</option>
+                    <option value="Relaxed Fit">Relaxed Fit</option>
+                  </select>
+                </div>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Fabric
-        </label>
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Fabric
+                  </label>
 
-        <input
-          type="text"
-          name="fabric"
-          value={formData.fabric}
-          onChange={handleChange}
-          placeholder="Italian Wool"
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        />
-      </div>
+                  <input
+                    type="text"
+                    name="fabric"
+                    value={formData.fabric}
+                    onChange={handleChange}
+                    placeholder="Italian Wool"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  />
+                </div>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Preferred Color
-        </label>
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Preferred Color
+                  </label>
 
-        <input
-          type="text"
-          name="color"
-          value={formData.color}
-          onChange={handleChange}
-          placeholder="Emerald Green"
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        />
-      </div>
+                  <input
+                    type="text"
+                    name="color"
+                    value={formData.color}
+                    onChange={handleChange}
+                    placeholder="Emerald Green"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  />
+                </div>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Budget
-        </label>
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Budget
+                  </label>
 
-        <select
-          name="budget"
-          value={formData.budget}
-          onChange={handleChange}
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        >
-          <option value="">Select</option>
-          <option>₦100,000 - ₦200,000</option>
-          <option>₦200,000 - ₦300,000</option>
-          <option>₦300,000 - ₦500,000</option>
-          <option>₦500,000+</option>
-        </select>
-      </div>
+                  <select
+                    name="budget"
+                    value={formData.budget}
+                    onChange={handleChange}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  >
+                    <option value="">Select</option>
+                    <option value="₦100,000 - ₦200,000">
+                      ₦100,000 - ₦200,000
+                    </option>
+                    <option value="₦200,000 - ₦300,000">
+                      ₦200,000 - ₦300,000
+                    </option>
+                    <option value="₦300,000 - ₦500,000">
+                      ₦300,000 - ₦500,000
+                    </option>
+                    <option value="₦500,000+">
+                      ₦500,000+
+                    </option>
+                  </select>
+                </div>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Delivery Date
-        </label>
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Delivery Date
+                  </label>
 
-        <input
-          type="date"
-          name="deliveryDate"
-          value={formData.deliveryDate}
-          onChange={handleChange}
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        />
-      </div>
+                  <input
+                    type="date"
+                    name="deliveryDate"
+                    value={formData.deliveryDate}
+                    onChange={handleChange}
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
-    </div>
-  </div>
-)}
+          {/* STEP 3: BODY MEASUREMENTS */}
 
-        {/* STEP 3 */}
-        {step === 3 && (
-  <div>
-    <h2 className="mb-8 text-3xl font-bold">
-      Body Measurements
-    </h2>
+          {step === 3 && (
+            <div>
+              <h2 className="mb-4 text-3xl font-bold text-gray-900">
+                Body Measurements
+              </h2>
 
-    <div className="grid gap-6 md:grid-cols-2">
+              <p className="mb-8 text-gray-500">
+                Enter your measurements. Please use centimetres
+                for body measurements and kilograms for weight.
+              </p>
 
-      {[
-        "chest",
-        "waist",
-        "hips",
-        "shoulder",
-        "sleeve",
-        "trouserLength",
-        "height",
-        "weight",
-      ].map((field) => (
-        <div key={field}>
-          <label className="mb-2 block font-medium capitalize">
-            {field}
-          </label>
+              <div className="grid gap-6 md:grid-cols-2">
+                {[
+                  "chest",
+                  "waist",
+                  "hips",
+                  "shoulder",
+                  "sleeve",
+                  "trouserLength",
+                  "height",
+                  "weight",
+                ].map((field) => (
+                  <div key={field}>
+                    <label className="mb-2 block font-medium capitalize text-gray-800">
+                      {field.replace(/([A-Z])/g, " $1")}
+                      {field === "weight" ? " (kg)" : " (cm)"}
+                    </label>
 
-          <input
-            type="text"
-            name={field}
-            value={formData[field as keyof typeof formData]}
-            onChange={handleChange}
-            placeholder={`Enter ${field}`}
-            className="w-full rounded-xl border border-gray-300 px-4 py-3"
-          />
-        </div>
-      ))}
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.1"
+                      name={field}
+                      value={formData[field as keyof typeof formData]}
+                      onChange={handleChange}
+                      placeholder={`Enter ${field}`}
+                      className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
-    </div>
-  </div>
-)}
+          {/* STEP 4: DESIGN PREFERENCES */}
 
-        {/* STEP 4 */}
-        {step === 4 && (
-  <div>
+          {step === 4 && (
+            <div>
+              <h2 className="mb-8 text-3xl font-bold text-gray-900">
+                Design Preferences
+              </h2>
 
-    <h2 className="mb-8 text-3xl font-bold">
-      Design Preferences
-    </h2>
+              <div className="space-y-6">
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Collar Style
+                  </label>
 
-    <div className="space-y-6">
+                  <input
+                    type="text"
+                    name="collar"
+                    value={formData.collar}
+                    onChange={handleChange}
+                    placeholder="Mandarin Collar"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  />
+                </div>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Collar Style
-        </label>
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Sleeve Style
+                  </label>
 
-        <input
-          type="text"
-          name="collar"
-          value={formData.collar}
-          onChange={handleChange}
-          placeholder="Mandarin Collar"
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        />
-      </div>
+                  <input
+                    type="text"
+                    name="sleeveStyle"
+                    value={formData.sleeveStyle}
+                    onChange={handleChange}
+                    placeholder="Long Sleeve"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  />
+                </div>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Sleeve Style
-        </label>
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Pocket Style
+                  </label>
 
-        <input
-          type="text"
-          name="sleeveStyle"
-          value={formData.sleeveStyle}
-          onChange={handleChange}
-          placeholder="Long Sleeve"
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        />
-      </div>
+                  <input
+                    type="text"
+                    name="pocketStyle"
+                    value={formData.pocketStyle}
+                    onChange={handleChange}
+                    placeholder="Flap Pocket"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  />
+                </div>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Pocket Style
-        </label>
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Embroidery
+                  </label>
 
-        <input
-          type="text"
-          name="pocketStyle"
-          value={formData.pocketStyle}
-          onChange={handleChange}
-          placeholder="Flap Pocket"
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        />
-      </div>
+                  <input
+                    type="text"
+                    name="embroidery"
+                    value={formData.embroidery}
+                    onChange={handleChange}
+                    placeholder="Gold Floral Pattern"
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  />
+                </div>
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Embroidery
-        </label>
+                <div>
+                  <label className="mb-2 block font-medium text-gray-800">
+                    Additional Notes
+                  </label>
 
-        <input
-          type="text"
-          name="embroidery"
-          value={formData.embroidery}
-          onChange={handleChange}
-          placeholder="Gold Floral Pattern"
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        />
-      </div>
+                  <textarea
+                    name="notes"
+                    value={formData.notes}
+                    onChange={handleNotesChange}
+                    rows={5}
+                    placeholder="Describe every detail of your preferred design..."
+                    className="w-full rounded-xl border border-gray-300 px-4 py-3 text-gray-900"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
 
-      <div>
-        <label className="mb-2 block font-medium">
-          Additional Notes
-        </label>
+          {/* STEP 5: IMAGE UPLOAD */}
 
-        <textarea
-          name="notes"
-          value={formData.notes}
-          onChange={(e) =>
-            setFormData({
-              ...formData,
-              notes: e.target.value,
-            })
-          }
-          rows={5}
-          placeholder="Describe every detail of your preferred design..."
-          className="w-full rounded-xl border border-gray-300 px-4 py-3"
-        />
-      </div>
+          {step === 5 && (
+            <div>
+              <h2 className="mb-4 text-3xl font-bold text-gray-900">
+                Upload Design References
+              </h2>
 
-    </div>
+              <p className="mb-8 text-gray-500">
+                Upload pictures of outfits, fabrics, patterns or
+                designs that will help our tailors understand your vision.
+              </p>
 
-  </div>
-)}
-          {/* Navigation */}
+              <ImageUpload
+                maxFiles={10}
+                maxFileSizeMB={5}
+                uploadEndpoint="/api/uploads/customer-design"
+               tokenStorageKey="customerToken"
+                onUploadComplete={(uploadedImages) => {
+                setReferenceImages((previous) => [
+                 ...previous,
+                ...uploadedImages,
+                 ]);
+                }}
+                />
 
-          <div className="mt-16 flex justify-between">
+              {referenceImages.length > 0 && (
+                <div className="mt-8">
+                  <h3 className="mb-4 font-semibold text-gray-900">
+                    Images attached to your order
+                  </h3>
 
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                    {referenceImages.map((image) => (
+                      <div
+                        key={image.publicId}
+                        className="overflow-hidden rounded-xl border border-gray-200"
+                      >
+                        <img
+                          src={image.url}
+                          alt="Custom design reference"
+                          className="h-40 w-full object-cover"
+                        />
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReferenceImages((previous) =>
+                              previous.filter(
+                                (item) =>
+                                  item.publicId !== image.publicId
+                              )
+                            )
+                          }
+                          className="w-full bg-red-50 py-2 text-sm font-medium text-red-600 hover:bg-red-100"
+                        >
+                          Remove image
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* STEP 6: ORDER REVIEW */}
+
+          {step === 6 && (
+            <div>
+              <h2 className="mb-4 text-3xl font-bold text-gray-900">
+                Review Your Custom Order
+              </h2>
+
+              <p className="mb-8 text-gray-500">
+                Please review your information and design preferences.
+              </p>
+
+              <div className="space-y-6">
+
+                {/* PERSONAL INFORMATION */}
+
+                <div className="rounded-xl bg-gray-50 p-6">
+                  <h3 className="mb-4 text-xl font-bold text-emerald-800">
+                    Personal Information
+                  </h3>
+
+                  <p><strong>Name:</strong> {formData.fullName || "Not provided"}</p>
+                  <p><strong>Email:</strong> {formData.email || "Not provided"}</p>
+                  <p><strong>Phone:</strong> {formData.phone || "Not provided"}</p>
+                  <p><strong>Gender:</strong> {formData.gender || "Not provided"}</p>
+                </div>
+
+                {/* GARMENT DETAILS */}
+
+                <div className="rounded-xl bg-gray-50 p-6">
+                  <h3 className="mb-4 text-xl font-bold text-emerald-800">
+                    Garment Details
+                  </h3>
+
+                  <p><strong>Garment:</strong> {formData.garmentType || "Not provided"}</p>
+                  <p><strong>Occasion:</strong> {formData.occasion || "Not provided"}</p>
+                  <p><strong>Fit:</strong> {formData.fit || "Not provided"}</p>
+                  <p><strong>Fabric:</strong> {formData.fabric || "Not provided"}</p>
+                  <p><strong>Color:</strong> {formData.color || "Not provided"}</p>
+                  <p><strong>Budget:</strong> {formData.budget || "Not provided"}</p>
+                  <p><strong>Delivery Date:</strong> {formData.deliveryDate || "Not provided"}</p>
+                </div>
+
+                {/* MEASUREMENTS */}
+
+                <div className="rounded-xl bg-gray-50 p-6">
+                  <h3 className="mb-4 text-xl font-bold text-emerald-800">
+                    Body Measurements
+                  </h3>
+
+                  {([
+                    ["Chest", formData.chest],
+                    ["Waist", formData.waist],
+                    ["Hips", formData.hips],
+                    ["Shoulder", formData.shoulder],
+                    ["Sleeve", formData.sleeve],
+                    ["Trouser Length", formData.trouserLength],
+                    ["Height", formData.height],
+                    ["Weight", formData.weight],
+                  ] as [string, string][]).map(([label, value]) => (
+                    <p key={label}>
+                      <strong>{label}:</strong> {value || "Not provided"}
+                    </p>
+                  ))}
+                </div>
+
+                {/* DESIGN PREFERENCES */}
+
+                <div className="rounded-xl bg-gray-50 p-6">
+                  <h3 className="mb-4 text-xl font-bold text-emerald-800">
+                    Design Preferences
+                  </h3>
+
+                  <p><strong>Collar:</strong> {formData.collar || "Not provided"}</p>
+                  <p><strong>Sleeve Style:</strong> {formData.sleeveStyle || "Not provided"}</p>
+                  <p><strong>Pocket Style:</strong> {formData.pocketStyle || "Not provided"}</p>
+                  <p><strong>Embroidery:</strong> {formData.embroidery || "Not provided"}</p>
+                  <p><strong>Notes:</strong> {formData.notes || "Not provided"}</p>
+                </div>
+
+                {/* REFERENCE IMAGES */}
+
+                <div className="rounded-xl bg-gray-50 p-6">
+                  <h3 className="mb-4 text-xl font-bold text-emerald-800">
+                    Reference Images
+                  </h3>
+
+                  {referenceImages.length === 0 ? (
+                    <p className="text-gray-500">
+                      No reference images uploaded.
+                    </p>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                      {referenceImages.map((image) => (
+                        <img
+                          key={image.publicId}
+                          src={image.url}
+                          alt="Order reference"
+                          className="h-40 w-full rounded-xl object-cover"
+                        />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <p className="text-sm text-gray-500">
+                  Please check that all your information is correct.
+                  When you submit, your custom order will be sent to
+                  Stitch Craft for review.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {/* NAVIGATION */}
+
+          <div className="mt-16 flex justify-between gap-4">
             <button
+              type="button"
               onClick={prevStep}
-              disabled={step === 1}
+              disabled={step === 1 || isSubmitting || !!successMessage}
               className={`rounded-xl px-8 py-3 font-semibold transition ${
-                step === 1
+                step === 1 || isSubmitting || successMessage
                   ? "cursor-not-allowed bg-gray-200 text-gray-400"
                   : "border border-emerald-600 text-emerald-600 hover:bg-emerald-600 hover:text-white"
               }`}
@@ -511,19 +870,31 @@ export default function CustomOrderPage() {
               Previous
             </button>
 
-            <button
-              onClick={nextStep}
-              className="rounded-xl bg-emerald-600 px-8 py-3 font-semibold text-white transition hover:bg-emerald-700"
-            >
-              Next
-            </button>
-
+            {step < 6 ? (
+              <button
+                type="button"
+                onClick={nextStep}
+                className="rounded-xl bg-emerald-600 px-8 py-3 font-semibold text-white transition hover:bg-emerald-700"
+              >
+                Next
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleSubmit}
+                disabled={isSubmitting || !!successMessage}
+                className="rounded-xl bg-emerald-600 px-8 py-3 font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {isSubmitting
+                  ? "Submitting..."
+                  : successMessage
+                    ? "Order Submitted"
+                    : "Submit Custom Order"}
+              </button>
+            )}
           </div>
-
         </div>
-
       </section>
-
     </main>
   );
 }
