@@ -1,7 +1,11 @@
+"use client";
+
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 
 export default function Hero() {
+  const router = useRouter();
   return (
     <section
       className="relative flex min-h-screen items-center justify-center overflow-hidden"
@@ -49,13 +53,20 @@ export default function Hero() {
             Explore Collections
           </Link>
 
-          <Link
-            href="/appointment"
-            className="rounded-xl border-2 border-white px-10 py-5 text-lg font-semibold transition duration-300 hover:bg-white hover:text-black"
-          >
-            Book Appointment
-          </Link>
+          <button
+            onClick={() => {
+            const token = localStorage.getItem("customerToken");
 
+            if (token) {
+            router.push("/customer/appointment");
+            } else {
+            router.push("/customer/login?redirect=/customer/appointment");
+           }
+            }}
+            className="rounded-xl border-2 border-white px-10 py-5 text-lg font-semibold transition duration-300 hover:bg-white hover:text-black"
+            >
+              Book Appointment
+            </button>
         </div>
 
         {/* Stats */}

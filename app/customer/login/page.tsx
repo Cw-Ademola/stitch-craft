@@ -56,7 +56,15 @@ export default function CustomerLoginPage() {
 
       localStorage.setItem("customerToken", data.token);
 
-      router.push("/customer/dashboard");
+      const redirectTo = new URLSearchParams(
+        window.location.search
+        ).get("redirect");
+
+        router.push(
+        redirectTo === "/customer/appointment"
+        ? redirectTo
+        : "/customer/dashboard"
+        );
     } catch (err) {
       setError(
         err instanceof Error
