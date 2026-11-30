@@ -1,57 +1,155 @@
 #  Stitch Craft
+A Full-Stack Fashion Design and Custom Tailoring Platform
 
-A modern fashion design and bespoke tailoring platform built with Next.js 16,TypeScript, and Tailwind CSS. Stitch Craft showcases premium tailoring services, elegant collections, and a seamless user experience through a clean, responsive interface.
+Stitch Craft is a modern fashion design and custom tailoring platform that connects customers with professional tailoring services. Customers can create accounts, submit custom clothing orders, save body measurements, book appointments, and track their orders through a personalised dashboard.
 
-## Overview
+The platform also provides an administrative dashboard for managing customers, orders, appointments, measurements, and other business activities.
 
-Stitch Craft is a frontend web application designed for fashion designers and bespoke tailoring businesses. It allows visitors to explore collections, view detailed designs, book appointments, submit custom orders, and learn more about tailoring services.
+Live Application
+
+* Frontend: https://stitch-craft.onrender.com
+* Backend API: https://stitch-craft-1.onrender.com
+* Backend Health Check: https://stitch-craft-1.onrender.com/api/health
 
 ## Features
 
--  Modern landing page
+Features
 
--  Light & Dark mode
+Customer Features
 
-   Fully responsive design
+* Customer registration and secure login.
+* Personalised customer dashboard.
+* Custom clothing order submission.
+* Upload reference images for custom designs.
+* Save, view, update, and delete body measurements.
+* Book tailoring appointments.
+* View appointment records.
+* Track custom order status.
+* View portfolio and customer reviews.
+* Access the measurement guide.
 
--  Dynamic fashion collections
+Admin Features
 
--  Collection detail pages
+* Secure administrator authentication.
+* Admin dashboard.
+* Customer management.
+* Custom order management.
+* Appointment management.
+* Measurement management.
+* Portfolio management.
+* Customer review management.
+* Order status updates.
+* Multiple administrator account support.
 
--  Gallery showcase
+## Additional Features
 
--  Customer reviews
-
--  Measurement guide
-
--  Appointment booking form
-
--  Multi-step custom order form
-
--  Frequently Asked Questions (FAQ)
-
--  Contact page
-
--  About page
-
--  Clean and reusable component architecture
+* Responsive design for mobile, tablet, and desktop.
+* Cloudinary image upload integration.
+* MongoDB database integration.
+* Protected customer and administrator routes.
+* API integration between frontend and backend.
+* Live deployment.
 
 ---
 
 ## Built With
 
-- Next.js 16 (App Router)
+Next.js
 
-- React
+Frontend framework
 
-- TypeScript
+React
 
-- Tailwind CSS v4
+User interface
 
-- next-themes
+TypeScript
 
-- Git & GitHub
+Type-safe development
 
+Tailwind CSS
+
+Styling and responsive design
+
+Node.js
+
+Backend runtime
+
+Express.js
+
+REST API
+
+MongoDB
+
+Database
+
+Mongoose
+
+MongoDB object modelling
+
+JWT
+
+Authentication
+
+Cloudinary
+
+Image storage and uploads
+
+Git & GitHub
+
+Version control
+
+Render
+
+Application deployment
+
+## Design
+
+Stitch Craft uses an elegant Emerald Green and Cream colour palette to create a modern fashion-focused experience.
+
+The interface is designed to be clean, responsive, and easy to navigate across different devices.
+
+## Installation and Setup
+
+Prerequisites
+
+Make sure you have installed:
+
+* Node.js
+* npm
+* MongoDB account or local MongoDB installation
+* Git
+
+## Deployment
+
+The application is deployed using Render.
+
+* The Next.js frontend is deployed as a separate Render service.
+* The Express backend is deployed as another Render service.
+* MongoDB Atlas provides cloud database hosting.
+* Cloudinary handles image storage and delivery.
+
+## Security
+
+* JWT-based authentication.
+* Protected customer and administrator endpoints.
+* Separate customer and admin authentication middleware.
+* Environment variables for sensitive credentials.
+* Customer-specific data access controls.
+
+## Project Goal
+
+The goal of Stitch Craft is to modernise the custom tailoring experience by providing a digital platform where customers can conveniently interact with fashion designers, submit clothing requirements, manage their measurements, and book appointments.
+
+It also helps tailoring businesses organise their operations and manage customer requests efficiently.
+
+## Developer
+
+Name: Quadri Ademola Adejare
+Project: Stitch Craft
+Category: Full-Stack Web Application
+Frontend: Next.js, React, TypeScript, Tailwind CSS
+Backend: Node.js, Express.js, TypeScript
+Database: MongoDB
 
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
