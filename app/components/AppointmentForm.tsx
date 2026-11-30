@@ -18,6 +18,8 @@ interface AvailabilityResponse {
   message?: string;
 }
 
+const API_URL = process.env.NEXT_PUBLIC_API_URL;
+
 const initialFormData: AppointmentFormData = {
   fullName: "",
   email: "",
@@ -27,6 +29,16 @@ const initialFormData: AppointmentFormData = {
   time: "",
   message: "",
 };
+
+function getLocalDate(): string {
+  const now = new Date();
+
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, "0");
+  const day = String(now.getDate()).padStart(2, "0");
+
+  return `${year}-${month}-${day}`;
+}
 
 export default function AppointmentForm() {
   const [formData, setFormData] =
@@ -40,9 +52,8 @@ export default function AppointmentForm() {
   const [availabilityLoading, setAvailabilityLoading] = useState(false);
   const [availabilityError, setAvailabilityError] = useState("");
 
-  // Fetch available appointment times when date and service are selected.
   useEffect(() => {
-    if (!formData.date || !formData.service) {
+    if (!formData.date || !formData.service || !API_URL) {
       setAvailableSlots([]);
       setAvailabilityError("");
       return;
@@ -62,7 +73,7 @@ export default function AppointmentForm() {
         });
 
         const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/appointments/availability?${params.toString()}`,
+          `${API_URL}/api/appointments/availability?${params.toString()}`,
           { signal: controller.signal }
         );
 
@@ -94,9 +105,7 @@ export default function AppointmentForm() {
 
     fetchAvailableSlots();
 
-    return () => {
-      controller.abort();
-    };
+    return () => controller.abort();
   }, [formData.date, formData.service]);
 
   const handleChange = (
@@ -126,17 +135,27 @@ export default function AppointmentForm() {
     setErrorMessage("");
 
     try {
-      if (
-        !availableSlots.includes(formData.time)
-      ) {
+      if (!API_URL) {
+        throw new Error("The appointment service is not configured.");
+      }
+
+      const customerToken = localStorage.getItem("customerToken");
+
+      if (!customerToken) {
         throw new Error(
-          "Please select an available appointment time."
+          "Please log in to your customer account before booking an appointment."
         );
       }
 
-      const appointmentDate = new Date(
-        `${formData.date}T${formData.time}:00`
-      );
+      if (!availableSlots.includes(formData.time)) {
+        throw new Error("Please select an available appointment time.");
+      }
+
+      // Nigeria uses UTC+1 (Africa/Lagos).
+      // Explicitly interpret the selected appointment time as Lagos time.
+        const appointmentDate = new Date(
+        `${formData.date}T${formData.time}:00+01:00`
+        );
 
       if (Number.isNaN(appointmentDate.getTime())) {
         throw new Error(
@@ -145,19 +164,20 @@ export default function AppointmentForm() {
       }
 
       const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/api/appointments`,
+        `${API_URL}/api/appointments/my`,
         {
           method: "POST",
           headers: {
             "Content-Type": "application/json",
+            Authorization: `Bearer ${customerToken}`,
           },
           body: JSON.stringify({
-            name: formData.fullName,
-            email: formData.email,
-            phone: formData.phone,
+            name: formData.fullName.trim(),
+            email: formData.email.trim(),
+            phone: formData.phone.trim(),
             service: formData.service,
             appointmentDate: appointmentDate.toISOString(),
-            message: formData.message,
+            message: formData.message.trim(),
           }),
         }
       );
@@ -184,8 +204,7 @@ export default function AppointmentForm() {
           : "Something went wrong. Please try again."
       );
 
-      // Refresh availability in case another customer booked the slot.
-      if (formData.date && formData.service) {
+      if (formData.date && formData.service && API_URL) {
         const params = new URLSearchParams({
           date: formData.date,
           service: formData.service,
@@ -193,7 +212,7 @@ export default function AppointmentForm() {
 
         try {
           const response = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/api/appointments/availability?${params.toString()}`
+            `${API_URL}/api/appointments/availability?${params.toString()}`
           );
 
           const result: AvailabilityResponse = await response.json();
@@ -202,7 +221,7 @@ export default function AppointmentForm() {
             setAvailableSlots(result.availableSlots || []);
           }
         } catch {
-          // The original booking error is already displayed.
+          // Keep the original booking error visible.
         }
       }
     } finally {
@@ -213,7 +232,6 @@ export default function AppointmentForm() {
   return (
     <section className="bg-[var(--background)] py-20">
       <div className="mx-auto max-w-3xl rounded-3xl bg-white p-10 shadow-xl dark:bg-zinc-900">
-
         <div className="mb-10 text-center">
           <h2 className="text-4xl font-bold text-[var(--foreground)]">
             Book an Appointment
@@ -238,11 +256,8 @@ export default function AppointmentForm() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
-
           <div>
-            <label className="mb-2 block font-medium">
-              Full Name
-            </label>
+            <label className="mb-2 block font-medium">Full Name</label>
 
             <input
               type="text"
@@ -290,9 +305,7 @@ export default function AppointmentForm() {
           </div>
 
           <div>
-            <label className="mb-2 block font-medium">
-              Service
-            </label>
+            <label className="mb-2 block font-medium">Service</label>
 
             <select
               name="service"
@@ -318,9 +331,7 @@ export default function AppointmentForm() {
               <input
                 type="date"
                 name="date"
-                min={new Date().toLocaleDateString("en-CA", {
-                  timeZone: "Africa/Lagos",
-                })}
+                min={getLocalDate()}
                 value={formData.date}
                 onChange={handleChange}
                 className="w-full rounded-xl border border-gray-300 px-4 py-3 outline-none transition focus:border-emerald-600"
@@ -414,7 +425,6 @@ export default function AppointmentForm() {
           >
             {loading ? "Submitting..." : "Book Appointment"}
           </button>
-
         </form>
       </div>
     </section>

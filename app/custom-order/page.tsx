@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, type ChangeEvent } from "react";
@@ -50,6 +51,15 @@ export default function CustomOrderPage() {
     embroidery: "",
     notes: "",
   });
+
+  const steps = [
+    "Personal",
+    "Garment",
+    "Measurements",
+    "Design",
+    "Uploads",
+    "Review",
+  ];
 
   const nextStep = () => {
     setErrorMessage("");
@@ -108,137 +118,144 @@ export default function CustomOrderPage() {
       ...previous,
       notes: e.target.value,
     }));
+
+    setErrorMessage("");
   };
 
+  // SUBMIT CUSTOM ORDER TO BACKEND
+  const handleSubmit = async () => {
+    if (isSubmitting || successMessage) return;
 
-// SUBMIT CUSTOM ORDER TO BACKEND
-const handleSubmit = async () => {
-  setErrorMessage("");
-  setSuccessMessage("");
+    setErrorMessage("");
+    setSuccessMessage("");
 
-  if (
-    !formData.fullName.trim() ||
-    !formData.email.trim() ||
-    !formData.phone.trim() ||
-    !formData.garmentType
-  ) {
-    setErrorMessage(
-      "Please go back and complete your required personal and garment information."
-    );
-    return;
-  }
+    if (
+      !formData.fullName.trim() ||
+      !formData.email.trim() ||
+      !formData.phone.trim() ||
+      !formData.garmentType
+    ) {
+      setErrorMessage(
+        "Please go back and complete your required personal and garment information."
+      );
+      return;
+    }
 
-  const token = localStorage.getItem("customerToken");
+    const token = localStorage.getItem("customerToken");
 
-  if (!token) {
-    setErrorMessage(
-      "Please log in to your customer account before submitting a custom order."
-    );
-    return;
-  }
+    if (!token) {
+      setErrorMessage(
+        "Please log in to your customer account before submitting a custom order."
+      );
+      return;
+    }
 
-  const apiBaseUrl = (
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
-  ).replace(/\/+$/, "");
+    const apiBaseUrl = (
+      process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000"
+    ).replace(/\/+$/, "");
 
-  const orderData = {
-    fullName: formData.fullName.trim(),
-    email: formData.email.trim(),
-    phone: formData.phone.trim(),
-    gender: formData.gender,
+    // Build a description because the backend requires this field.
+    const description = [
+      `Garment: ${formData.garmentType}`,
+      formData.occasion && `Occasion: ${formData.occasion}`,
+      formData.fit && `Fit: ${formData.fit}`,
+      formData.fabric && `Fabric: ${formData.fabric}`,
+      formData.color && `Color: ${formData.color}`,
+      formData.notes && `Additional details: ${formData.notes}`,
+    ]
+      .filter((item): item is string => Boolean(item))
+      .join(". ");
 
-    garmentType: formData.garmentType,
-    occasion: formData.occasion,
-    fit: formData.fit,
-    fabric: formData.fabric,
-    color: formData.color,
-    budget: formData.budget,
-    deliveryDate: formData.deliveryDate || undefined,
+    // Match the field names expected by the backend.
+    const orderData = {
+      fullName: formData.fullName.trim(),
+      email: formData.email.trim(),
+      phone: formData.phone.trim(),
+      gender: formData.gender || undefined,
 
-    measurements: {
-      chest: formData.chest,
-      waist: formData.waist,
-      hips: formData.hips,
-      shoulder: formData.shoulder,
-      sleeve: formData.sleeve,
-      trouserLength: formData.trouserLength,
-      height: formData.height,
-      weight: formData.weight,
-    },
+      garmentType: formData.garmentType,
+      description,
 
-    designPreferences: {
-      collar: formData.collar,
-      sleeveStyle: formData.sleeveStyle,
-      pocketStyle: formData.pocketStyle,
-      embroidery: formData.embroidery,
-    },
+      occasion: formData.occasion,
+      fit: formData.fit,
+      fabricPreference: formData.fabric,
+      color: formData.color,
+      budget: formData.budget,
+      deliveryDate: formData.deliveryDate || undefined,
 
-    notes: formData.notes,
+      measurements: {
+        chest: formData.chest,
+        waist: formData.waist,
+        hips: formData.hips,
+        shoulder: formData.shoulder,
+        sleeve: formData.sleeve,
+        trouserLength: formData.trouserLength,
+        height: formData.height,
+        weight: formData.weight,
+      },
 
-    referenceImages: referenceImages.map((image) => image.url),
-  };
+      designPreferences: {
+        collar: formData.collar,
+        sleeveStyle: formData.sleeveStyle,
+        pocketStyle: formData.pocketStyle,
+        embroidery: formData.embroidery,
+      },
 
-  try {
-    setIsSubmitting(true);
+      notes: formData.notes,
 
-    const response = await fetch(
-      `${apiBaseUrl}/api/custom-orders/my`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(orderData),
-      }
-    );
+      referenceImages: referenceImages.map((image) => image.url),
+    };
 
-    const result = await response.json();
+    try {
+      setIsSubmitting(true);
 
-    if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
+      const response = await fetch(
+        `${apiBaseUrl}/api/custom-orders/my`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(orderData),
+        }
+      );
+
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        if (response.status === 401 || response.status === 403) {
+          throw new Error(
+            "Your login session may have expired. Please log in again."
+          );
+        }
+
         throw new Error(
-          "Your login session may have expired. Please log in again."
+          result.message || "Unable to submit your custom order."
         );
       }
 
-      throw new Error(
-        result.message || "Unable to submit your custom order."
+      setSuccessMessage(
+        result.message ||
+          "Your custom order has been submitted successfully!"
       );
+    } catch (error) {
+      console.error("Custom order submission error:", error);
+
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong. Please try again."
+      );
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setSuccessMessage(
-      result.message ||
-        "Your custom order has been submitted successfully!"
-    );
-  } catch (error) {
-    console.error("Custom order submission error:", error);
-
-    setErrorMessage(
-      error instanceof Error
-        ? error.message
-        : "Something went wrong. Please try again."
-    );
-  } finally {
-    setIsSubmitting(false);
-  }
-};
-
-
-  const steps = [
-    "Personal",
-    "Garment",
-    "Measurements",
-    "Design",
-    "Uploads",
-    "Review",
-  ];
+  };
 
   return (
     <main className="min-h-screen bg-[var(--background)]">
 
       {/* HERO */}
-
       <section className="bg-emerald-700 py-20 text-white">
         <div className="mx-auto max-w-6xl px-6 text-center">
           <h1 className="text-5xl font-black">
@@ -254,12 +271,10 @@ const handleSubmit = async () => {
       </section>
 
       {/* FORM */}
-
       <section className="py-20">
         <div className="mx-auto max-w-5xl rounded-3xl bg-white p-6 shadow-xl md:p-10">
 
           {/* SUCCESS MESSAGE */}
-
           {successMessage && (
             <div className="mb-8 rounded-xl border border-green-200 bg-green-50 p-6 text-green-800">
               <h2 className="mb-2 text-xl font-bold">
@@ -276,7 +291,6 @@ const handleSubmit = async () => {
           )}
 
           {/* ERROR MESSAGE */}
-
           {errorMessage && (
             <div
               role="alert"
@@ -287,7 +301,6 @@ const handleSubmit = async () => {
           )}
 
           {/* PROGRESS */}
-
           <div className="mb-12">
             <div className="mb-3 flex items-center justify-between">
               <span className="text-sm font-semibold text-emerald-600">
@@ -302,15 +315,12 @@ const handleSubmit = async () => {
             <div className="h-3 overflow-hidden rounded-full bg-gray-200">
               <div
                 className="h-full rounded-full bg-emerald-600 transition-all duration-500"
-                style={{
-                  width: `${(step / 6) * 100}%`,
-                }}
+                style={{ width: `${(step / 6) * 100}%` }}
               />
             </div>
           </div>
 
           {/* STEP TITLES */}
-
           <div className="mb-10 flex flex-wrap justify-center gap-3">
             {steps.map((title, index) => (
               <div
@@ -327,7 +337,6 @@ const handleSubmit = async () => {
           </div>
 
           {/* STEP 1: PERSONAL INFORMATION */}
-
           {step === 1 && (
             <div>
               <h2 className="mb-8 text-3xl font-bold text-gray-900">
@@ -404,7 +413,6 @@ const handleSubmit = async () => {
           )}
 
           {/* STEP 2: GARMENT DETAILS */}
-
           {step === 2 && (
             <div>
               <h2 className="mb-8 text-3xl font-bold text-gray-900">
@@ -542,7 +550,6 @@ const handleSubmit = async () => {
           )}
 
           {/* STEP 3: BODY MEASUREMENTS */}
-
           {step === 3 && (
             <div>
               <h2 className="mb-4 text-3xl font-bold text-gray-900">
@@ -588,7 +595,6 @@ const handleSubmit = async () => {
           )}
 
           {/* STEP 4: DESIGN PREFERENCES */}
-
           {step === 4 && (
             <div>
               <h2 className="mb-8 text-3xl font-bold text-gray-900">
@@ -675,7 +681,6 @@ const handleSubmit = async () => {
           )}
 
           {/* STEP 5: IMAGE UPLOAD */}
-
           {step === 5 && (
             <div>
               <h2 className="mb-4 text-3xl font-bold text-gray-900">
@@ -691,14 +696,14 @@ const handleSubmit = async () => {
                 maxFiles={10}
                 maxFileSizeMB={5}
                 uploadEndpoint="/api/uploads/customer-design"
-               tokenStorageKey="customerToken"
+                tokenStorageKey="customerToken"
                 onUploadComplete={(uploadedImages) => {
-                setReferenceImages((previous) => [
-                 ...previous,
-                ...uploadedImages,
-                 ]);
+                  setReferenceImages((previous) => [
+                    ...previous,
+                    ...uploadedImages,
+                  ]);
                 }}
-                />
+              />
 
               {referenceImages.length > 0 && (
                 <div className="mt-8">
@@ -741,7 +746,6 @@ const handleSubmit = async () => {
           )}
 
           {/* STEP 6: ORDER REVIEW */}
-
           {step === 6 && (
             <div>
               <h2 className="mb-4 text-3xl font-bold text-gray-900">
@@ -755,7 +759,6 @@ const handleSubmit = async () => {
               <div className="space-y-6">
 
                 {/* PERSONAL INFORMATION */}
-
                 <div className="rounded-xl bg-gray-50 p-6">
                   <h3 className="mb-4 text-xl font-bold text-emerald-800">
                     Personal Information
@@ -768,7 +771,6 @@ const handleSubmit = async () => {
                 </div>
 
                 {/* GARMENT DETAILS */}
-
                 <div className="rounded-xl bg-gray-50 p-6">
                   <h3 className="mb-4 text-xl font-bold text-emerald-800">
                     Garment Details
@@ -784,7 +786,6 @@ const handleSubmit = async () => {
                 </div>
 
                 {/* MEASUREMENTS */}
-
                 <div className="rounded-xl bg-gray-50 p-6">
                   <h3 className="mb-4 text-xl font-bold text-emerald-800">
                     Body Measurements
@@ -807,7 +808,6 @@ const handleSubmit = async () => {
                 </div>
 
                 {/* DESIGN PREFERENCES */}
-
                 <div className="rounded-xl bg-gray-50 p-6">
                   <h3 className="mb-4 text-xl font-bold text-emerald-800">
                     Design Preferences
@@ -821,7 +821,6 @@ const handleSubmit = async () => {
                 </div>
 
                 {/* REFERENCE IMAGES */}
-
                 <div className="rounded-xl bg-gray-50 p-6">
                   <h3 className="mb-4 text-xl font-bold text-emerald-800">
                     Reference Images
@@ -855,7 +854,6 @@ const handleSubmit = async () => {
           )}
 
           {/* NAVIGATION */}
-
           <div className="mt-16 flex justify-between gap-4">
             <button
               type="button"
